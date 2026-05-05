@@ -39,6 +39,10 @@ export class AuthService {
         };
     }
 
+    async register(payload: any) {
+        return this.usersService.create(payload);
+    }
+
     // auth.service.ts
     async checkStatus(user: UserModel) {
         // Aseguramos que buscamos por ID real. 

@@ -17,6 +17,11 @@ export class AuthController {
         return this.authService.login(user);
     }
 
+    @Post('register')
+    async register(@Body() body: any) {
+        return this.authService.register(body);
+    }
+
     @Get('check-status')
     @Header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
     @Header('Pragma', 'no-cache')

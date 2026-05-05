@@ -1,0 +1,197 @@
+// =============================================
+// JcueScore - MER Optimizado
+// Base de datos: PostgreSQL
+// =============================================
+
+// ── AUTENTICACIÓN ────────────────────────────
+
+Table "user" {
+  id integer [pk, increment]
+  name varchar [not null]
+  lastName varchar [not null]
+  docType varchar [not null]
+  docNumber varchar [not null]
+  email varchar [unique, not null]
+  password varchar [not null]
+  isActive boolean [default: true]
+  eloRating integer [default: 1000]
+  loyaltyPoints integer [default: 0]
+  createdAt timestamp [default: `now()`]
+  updatedAt timestamp [default: `now()`]
+}
+
+Table role {
+  id integer [pk, increment]
+  name varchar [unique, not null]
+  description varchar
+}
+
+Table modules {
+  id integer [pk, increment]
+  name varchar [unique, not null]
+  description varchar
+}
+
+Table user_roles {
+  userId integer [ref: > "user".id]
+  roleId integer [ref: > role.id]
+  indexes { (userId, roleId) [pk] }
+}
+
+Table role_modules {
+  role_id integer [ref: > role.id]
+  module_id integer [ref: > modules.id]
+  indexes { (role_id, module_id) [pk] }
+}
+
+// ── ESTABLECIMIENTO ──────────────────────────
+
+Table venue {
+  id integer [pk, increment]
+  name varchar [not null]
+  address varchar [not null]
+  city varchar
+  phone varchar [not null]
+  openingTime time [not null]
+  closingTime time [not null]
+  isActive boolean [default: true]
+}
+
+// ── MESAS Y RECURSOS ────────────────────────
+
+Table game_type {
+  id integer [pk, increment]
+  name varchar [unique, not null, note: 'billar, tejo, bolirama']
+  description varchar
+  isActive boolean [default: true]
+}
+
+Table resource {
+  id integer [pk, increment]
+  venueId integer [not null, ref: > venue.id]
+  gameTypeId integer [not null, ref: > game_type.id]
+  code varchar [not null, note: 'Mesa 1, Cancha A']
+  status varchar [default: 'available', note: 'available | occupied | maintenance | reserved']
+  pricePerHour decimal(10,2) [not null]
+  isActive boolean [default: true]
+}
+
+// ── PRODUCTOS ────────────────────────────────
+
+Table product_type {
+  id integer [pk, increment]
+  name varchar [unique, not null, note: 'Bebidas, Snacks, Licores']
+  description varchar
+  isActive boolean [default: true]
+}
+
+Table product {
+  id integer [pk, increment]
+  venueId integer [not null, ref: > venue.id]
+  productTypeId integer [not null, ref: > product_type.id]
+  name varchar [not null]
+  sku varchar [unique, not null]
+  price decimal(10,2) [not null]
+  cost decimal(10,2) [not null]
+  stock integer [default: 0]
+  minStock integer [default: 0]
+  isActive boolean [default: true]
+  imageUrl text
+}
+
+// ── RESERVAS ─────────────────────────────────
+
+Table reservation {
+  id integer [pk, increment]
+  userId integer [not null, ref: > "user".id]
+  resourceId integer [not null, ref: > resource.id]
+  venueId integer [not null, ref: > venue.id]
+  reservationDate date [not null]
+  startTime time [not null]
+  endTime time [not null]
+  status varchar [default: 'pending', note: 'pending | confirmed | completed | cancelled']
+  totalAmount decimal(10,2) [not null]
+  paymentStatus varchar [default: 'pending', note: 'pending | partial | paid']
+  notes text
+  createdAt timestamp [default: `now()`]
+}
+
+// ── PARTIDAS ─────────────────────────────────
+
+Table partidas {
+  id integer [pk, increment]
+  recursoId integer [not null, ref: > resource.id]
+  jugador1Id integer [not null, ref: > "user".id]
+  jugador2Id integer [ref: > "user".id]
+  marcador jsonb [note: '{j1: 0, j2: 0}']
+  estado varchar [default: 'iniciada', note: 'iniciada | en_juego | finalizada | pausada']
+  horaInicio timestamp [not null]
+  horaFin timestamp
+  costoTotal decimal(10,2) [default: 0]
+  createdAt timestamp [default: `now()`]
+}
+
+// ── PEDIDOS ──────────────────────────────────
+
+Table pedidos {
+  id integer [pk, increment]
+  usuarioId integer [not null, ref: > "user".id]
+  venueId integer [not null, ref: > venue.id]
+  recursoId integer [ref: > resource.id]
+  gariteroId integer [ref: > "user".id]
+  estado varchar [default: 'pendiente', note: 'pendiente | en_preparacion | listo | entregado | cancelado']
+  metodoPago varchar [note: 'efectivo | nequi | tarjeta | jcuecoins']
+  subtotal decimal(10,2) [default: 0]
+  total decimal(10,2) [default: 0]
+  pagado decimal(10,2) [default: 0]
+  notas text
+  createdAt timestamp [default: `now()`]
+  updatedAt timestamp [default: `now()`]
+}
+
+Table pedido_items {
+  id integer [pk, increment]
+  pedidoId integer [not null, ref: > pedidos.id]
+  productId integer [not null, ref: > product.id]
+  cantidad integer [not null]
+  precioUnitario decimal(10,2) [not null]
+  subtotal decimal(10,2) [not null]
+  notas text
+  preparado boolean [default: false]
+}
+
+// ── TORNEOS ──────────────────────────────────
+
+Table torneos {
+  id integer [pk, increment]
+  nombre varchar [not null]
+  formato varchar [default: 'round_robin', note: 'round_robin | eliminacion_directa | doble_eliminacion']
+  estado varchar [default: 'inscripcion', note: 'inscripcion | en_curso | finalizado | cancelado']
+  maxJugadores integer [default: 32]
+  premioTotal decimal(10,2) [default: 0]
+  costoInscripcion decimal(10,2) [default: 0]
+  fechaInicio timestamp
+  fechaFin timestamp
+  createdAt timestamp [default: `now()`]
+}
+
+Table inscripciones_torneo {
+  id integer [pk, increment]
+  torneoId integer [not null, ref: > torneos.id]
+  jugadorId integer [not null, ref: > "user".id]
+  estado varchar [default: 'pendiente', note: 'pendiente | confirmada | cancelada | eliminada']
+  createdAt timestamp [default: `now()`]
+}
+
+Table partidos_torneo {
+  id integer [pk, increment]
+  torneoId integer [not null, ref: > torneos.id]
+  jugador1Id integer [ref: > "user".id]
+  jugador2Id integer [ref: > "user".id]
+  jugador1Score integer
+  jugador2Score integer
+  estado varchar [default: 'pendiente', note: 'pendiente | en_juego | finalizado']
+  fase varchar [default: 'grupos', note: 'grupos | cuartos | semifinales | final']
+  fechaProgramada timestamp
+  createdAt timestamp [default: `now()`]
+}
